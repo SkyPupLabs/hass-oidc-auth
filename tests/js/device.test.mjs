@@ -312,3 +312,12 @@ test("the checking label does not hide an expired login", () => {
     assert.equal(page.button.textContent, "Get a new code");
     assert.equal(page.button.ariaDisabled, "false");
 });
+
+test("an expired provider grant hides the browser login link", () => {
+    const page = loadPage();
+    page.elements["device-browser-login"] = fakeElement();
+
+    page.latest().emit("expired");
+
+    assert.equal(page.elements["device-browser-login"].hidden, true);
+});

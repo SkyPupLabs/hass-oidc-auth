@@ -3,6 +3,11 @@
     "help": "Help"
   },
   "welcome": {
+    "device_browser_login": "Sign in with {name}",
+    "device_browser_return": "Opens your browser. After approving sign-in, return to this app to finish automatically.",
+    "device_manual_visit": "Or open this address in any browser:",
+    "device_browser_wait": "Waiting for browser approval. Only approve a sign-in you started yourself, and check the code matches.",
+    "device_legacy_fallback": "Use the original Home Assistant app code instead",
     "title": "OIDC Login - Home Assistant",
     "device_step_visit": "Using a browser on another device, visit:",
     "device_network_hint": "If this address doesn't open, use a device on the same network as this phone.",

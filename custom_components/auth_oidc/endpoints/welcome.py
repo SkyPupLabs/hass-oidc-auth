@@ -9,6 +9,7 @@ from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 
 from ..provider import OpenIDAuthProvider
+from ..stores.device_grant import DeviceGrantManager
 from ..stores.device_signin import MAX_DEVICE_LIFETIME
 from ..stores.state_store import STATE_TTL, StateStore
 from ..tools.device_label import format_device_label, parse_device_label
@@ -41,11 +42,13 @@ class OIDCWelcomeView(HomeAssistantView):
         oidc_provider: OpenIDAuthProvider,
         state_store: StateStore,
         options: OIDCWelcomeOptions,
+        device_grants: DeviceGrantManager | None = None,
     ) -> None:
         self.oidc_provider = oidc_provider
         self.state_store = state_store
         self.force_https = options.get("force_https")
         self.prefers_skipping = options.get("prefers_skipping")
+        self.device_grants = device_grants
 
     async def _process_url(self, redirect_uri: str) -> tuple[str, str, bool]:
         """Processes the redirect URI to determine if we need setTokens and if this is mobile.
@@ -179,17 +182,39 @@ class OIDCWelcomeView(HomeAssistantView):
         if can_offer_other_login:
             other_link = concat_url_query(other_return_url, "skip_oidc_redirect=true")
 
+        grant = None
+        if (
+            is_mobile
+            and self.device_grants
+            and req.query.get("manual_device_login") != "true"
+        ):
+            grant = await self.device_grants.async_start(state_id, req.remote)
+
         # And display
         response = await template_response(
             "welcome",
             {
                 "name": self.oidc_provider.name,
                 "other_link": other_link,
-                "code": code,
+                "code": grant.user_code if grant else code,
                 "device_label": device_label,
                 "device_ip": req.remote,
-                "device_url": get_url(DEVICE_PATH, self.force_https),
+                "device_url": grant.verification_uri
+                if grant
+                else get_url(DEVICE_PATH, self.force_https),
+                "grant": grant,
+                "manual_url": concat_url_query(
+                    str(req.rel_url), "manual_device_login=true"
+                ),
+                "is_ios": client_is_ios(req.headers.get("User-Agent", "")),
             },
         )
         response.headers.update(cookie_header)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
         return response
+
+
+def client_is_ios(user_agent: str) -> bool:
+    """Choose the new-window browser hook for Apple's Companion WebView."""
+    return any(value in user_agent for value in ("iPhone", "iPad", "iOS", "Macintosh"))

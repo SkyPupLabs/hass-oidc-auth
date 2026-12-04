@@ -1,6 +1,17 @@
 <!-- Based on the Best-README-template from https://github.com/christiaangoossens/hass-oidc-auth -->
 <a id="readme-top"></a>
 
+## SkyPupLabs mobile browser login fork
+
+This fork adds opt-in Authentik device authorization for Companion sign-in:
+tap **Sign in with Authentik**, open the browser with the code prefilled, approve
+sign-in, then return to HA to finish automatically. Manual code entry remains
+available. Desktop login keeps Authorization Code Flow with PKCE.
+
+See [setup, fallback behavior, and iPhone/iPad limitations](docs/mobile-browser-login.md).
+Version `1.4.1.dev1` is a development build; real-device browser handoff and
+Google sign-in still require validation before production deployment.
+
 <div align="center">
 
 [![Stargazers][stars-shield]][stars-url]

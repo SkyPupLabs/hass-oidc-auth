@@ -206,3 +206,24 @@ class StateStore(DeviceSignIn):
     def get_data(self) -> dict[str, OIDCState]:
         """Get the internal data for testing purposes."""
         return self._data
+
+    def prepare_device_grant(
+        self, state_id: str, ip: str | None, lifetime: int
+    ) -> bool:
+        """Give a provider grant its lifetime and disable the competing HA manual code."""
+        state = self._data.get(state_id)
+        if (
+            state is None
+            or not self._is_valid(state, ip)
+            or state["user_details"] is not None
+        ):
+            return False
+        state["expiration"] = (
+            datetime.now(UTC) + timedelta(seconds=lifetime)
+        ).isoformat()
+        state["device_code"] = None
+        return True
+
+    def expire_device_grant(self, state_id: str) -> None:
+        """Forget failed/cancelled provider grants without retaining any credentials."""
+        self._data.pop(state_id, None)

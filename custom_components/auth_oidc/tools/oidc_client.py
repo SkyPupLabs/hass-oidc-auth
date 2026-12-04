@@ -26,6 +26,7 @@ from ..config.const import (
     ROLE_READ_ONLY,
     ROLE_USERS,
 )
+from .device_grant import DEVICE_GRANT, DeviceAuthorization, DeviceGrantError
 from .types import OIDCFlow, UserDetails, UserRole
 from .validation import validate_url
 
@@ -804,3 +805,131 @@ class OIDCClient:  # pylint: disable=too-many-instance-attributes
         except OIDCClientException as e:
             _LOGGER.warning("Failed to complete token flow, returning None. (%s)", e)
             return None
+
+    async def _device_request(self, endpoint: str, data: dict) -> dict:
+        """Request device authorization without logging provider bodies or secrets."""
+        try:
+            session = await self._get_http_session()
+            async with session.post(
+                endpoint, data=data, allow_redirects=False
+            ) as response:
+                body = await response.json()
+                if not isinstance(body, dict):
+                    raise DeviceGrantError("invalid_response")
+                error = body.get("error")
+                if error is not None:
+                    # Only expose the known RFC identifiers, never arbitrary provider text.
+                    known = {
+                        "authorization_pending",
+                        "slow_down",
+                        "access_denied",
+                        "expired_token",
+                        "invalid_client",
+                        "invalid_grant",
+                        "unauthorized_client",
+                        "unsupported_grant_type",
+                    }
+                    raise DeviceGrantError(
+                        error
+                        if isinstance(error, str) and error in known
+                        else "provider_error"
+                    )
+                if response.status != 200:
+                    raise DeviceGrantError("provider_error")
+                return body
+        except TRANSPORT_ERRORS as exc:
+            raise DeviceGrantError("temporarily_unavailable") from exc
+
+    @staticmethod
+    def _device_url(value: Any) -> str:
+        """Require HTTPS URLs safe to render as browser links."""
+        if (
+            not isinstance(value, str)
+            or any(ord(char) <= 32 for char in value)
+            or not validate_url(value)
+        ):
+            raise DeviceGrantError("invalid_response")
+        parsed = urllib.parse.urlsplit(value)
+        if (
+            parsed.scheme != "https"
+            or parsed.username
+            or parsed.password
+            or parsed.fragment
+        ):
+            raise DeviceGrantError("invalid_response")
+        return value
+
+    @staticmethod
+    def _device_seconds(value: Any) -> int:
+        """Require a positive integer duration; booleans are not seconds."""
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise DeviceGrantError("invalid_response")
+        return value
+
+    async def async_start_device_authorization(self) -> DeviceAuthorization:
+        """Start RFC 8628 at the discovered endpoint, with the existing client/scopes."""
+        try:
+            document = await self._fetch_discovery_document()
+            endpoint = self._device_url(document.get("device_authorization_endpoint"))
+            grants = document.get("grant_types_supported")
+            if grants is not None and DEVICE_GRANT not in grants:
+                raise DeviceGrantError("unsupported_grant_type")
+            data = {"client_id": self.client_id, "scope": self.scope}
+            if self.client_secret is not None:
+                data["client_secret"] = self.client_secret
+            body = await self._device_request(endpoint, data)
+            for key in ("device_code", "user_code"):
+                if (
+                    not isinstance(body.get(key), str)
+                    or not 1 <= len(body[key]) <= 2048
+                ):
+                    raise DeviceGrantError("invalid_response")
+            expires = self._device_seconds(body.get("expires_in"))
+            interval = self._device_seconds(body.get("interval", 5))
+            uri = self._device_url(body.get("verification_uri"))
+            complete = body.get("verification_uri_complete")
+            if complete is not None:
+                complete = self._device_url(complete)
+                # Both links must lead to the same provider origin.
+                if (
+                    urllib.parse.urlsplit(uri).netloc
+                    != urllib.parse.urlsplit(complete).netloc
+                ):
+                    raise DeviceGrantError("invalid_response")
+            return DeviceAuthorization(
+                device_code=body["device_code"],
+                user_code=body["user_code"],
+                verification_uri=uri,
+                verification_uri_complete=complete,
+                expires_in=min(expires, 900),
+                interval=interval,
+            )
+        except OIDCClientException as exc:
+            raise DeviceGrantError("discovery_failed") from exc
+
+    async def async_poll_device_authorization(self, device_code: str) -> UserDetails:
+        """Redeem only our server-held device code, validating the normal OIDC identity."""
+        try:
+            document = await self._fetch_discovery_document()
+            endpoint = self._device_url(document["token_endpoint"])
+            data = {
+                "grant_type": DEVICE_GRANT,
+                "client_id": self.client_id,
+                "device_code": device_code,
+            }
+            if self.client_secret is not None:
+                data["client_secret"] = self.client_secret
+            tokens = await self._device_request(endpoint, data)
+            if any(
+                not isinstance(tokens.get(key), str) or not tokens[key]
+                for key in ("id_token", "access_token")
+            ):
+                raise DeviceGrantError("invalid_response")
+            id_token = await self._parse_id_token(tokens["id_token"])
+            if id_token is None:
+                raise DeviceGrantError("invalid_id_token")
+            # RFC 8628 has no authorization request nonce. Signature, issuer,
+            # audience, expiry and subject validation still run in _parse_id_token.
+            return await self.parse_user_details(id_token, tokens["access_token"])
+        except OIDCClientException as exc:
+            raise DeviceGrantError("invalid_identity") from exc

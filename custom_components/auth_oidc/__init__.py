@@ -21,6 +21,7 @@ from .config import (
     FEATURES_DEFAULT_REDIRECT,
     FEATURES_FORCE_HTTPS,
     FEATURES_INCLUDE_GROUPS_SCOPE,
+    FEATURES_MOBILE_DEVICE_GRANT,
     GROUPS_SCOPE,
     ID_TOKEN_SIGNING_ALGORITHM,
     MAP_GROUPS_TO_ROLES,
@@ -47,6 +48,7 @@ from .endpoints import (
 from .endpoints.auth_providers import take_over_auth_providers
 from .endpoints.authorize import take_over_authorize_page
 from .provider import OpenIDAuthProvider, has_login_hook
+from .stores.device_grant import DeviceGrantManager
 from .stores.rate_limit import WrongCodeRateLimit
 from .stores.state_store import StateStore
 from .tools.oidc_client import OIDCClient
@@ -195,6 +197,10 @@ async def _setup_oidc_provider(hass: HomeAssistant, my_config: dict):
     # Register the views
     force_https = features_config.get(FEATURES_FORCE_HTTPS, False)
     default_redirect = features_config.get(FEATURES_DEFAULT_REDIRECT, False)
+    device_grants = None
+    if features_config.get(FEATURES_MOBILE_DEVICE_GRANT, False):
+        device_grants = DeviceGrantManager(hass, oidc_client, provider, state_store)
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_CLOSE, device_grants.async_close)
 
     # Register the static paths
     for url_path, (file_path, cache_headers) in STATIC_FILE_REGISTRATIONS.items():
@@ -210,6 +216,7 @@ async def _setup_oidc_provider(hass: HomeAssistant, my_config: dict):
                 force_https=force_https,
                 prefers_skipping=default_redirect,
             ),
+            device_grants=device_grants,
         )
     )
     hass.http.register_view(OIDCDeviceSSE(state_store))

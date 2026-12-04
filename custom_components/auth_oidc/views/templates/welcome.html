@@ -17,12 +17,22 @@
 <div class="text-center">
     {% if code %}
         <div class="text-left">
-            {# The address is text, not a link: opening it here would leave the app's page #}
             <ol id="device-instructions" class="list-decimal ps-6">
+                {% if grant %}
+                <li class="mb-6 list-none">
+                    <a id="device-browser-login" href="{{ grant.verification_uri_complete or grant.verification_uri }}"
+                        {% if is_ios %}target="_blank"{% endif %} rel="noreferrer"
+                        class="inline-flex items-center justify-center w-full min-h-12 px-4 bg-primary text-white font-medium rounded-full
+                            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                        {{ t('welcome.device_browser_login', name=name) }}
+                    </a>
+                    <p class="mt-2 text-sm text-muted">{{ t('welcome.device_browser_return') }}</p>
+                </li>
+                {% endif %}
                 <li class="mb-6">
-                    {{ t('welcome.device_step_visit') }}
+                    {{ t('welcome.device_manual_visit') if grant else t('welcome.device_step_visit') }}
                     <span id="device-url" class="block break-all font-medium text-primary select-all">{{ device_url }}</span>
-                    <span class="mt-1 block text-sm text-muted">{{ t('welcome.device_network_hint') }}</span>
+                    {% if not grant %}<span class="mt-1 block text-sm text-muted">{{ t('welcome.device_network_hint') }}</span>{% endif %}
                 </li>
                 <li>{{ t('welcome.device_step_code') }}</li>
             </ol>
@@ -31,7 +41,7 @@
             </div>
             <div aria-live="polite">
                 <div id="device-waiting" class="mt-4">
-                    {% call ui.alert('info') %}{{ t('welcome.device_wait_hint') }}{% endcall %}
+                    {% call ui.alert('info') %}{{ t('welcome.device_browser_wait') if grant else t('welcome.device_wait_hint') }}{% endcall %}
                 </div>
                 {# Replaces the steps and the code, so the change can't be missed #}
                 <div id="device-linked" class="py-4 text-center" hidden>
@@ -60,6 +70,11 @@
                         mt-4 text-sm font-medium text-primary hover:cursor-pointer rounded
                         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus
                     ">{{ t('welcome.device_check_again') }}</button>
+                {% if grant %}
+                <p class="mt-4"><a id="device-legacy-fallback" href="{{ manual_url }}" class="text-sm text-primary">
+                    {{ t('welcome.device_legacy_fallback') }}
+                </a></p>
+                {% endif %}
             </div>
         </div>
         <script src="{{ "/static/auth_oidc/device.js" | static_url }}"></script>

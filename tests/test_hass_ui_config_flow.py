@@ -241,12 +241,13 @@ async def test_options_flow_success(hass: HomeAssistant):
     assert result["data_schema"] is not None
 
     # Assert that the schema is as expected
-    # Schema contains enable_user_linking, enable_groups, admin_group & user_groups and no other keys
+    # Options include the opt-in mobile browser flow alongside the existing settings.
     schema = result["data_schema"]
     schema_dict = schema.schema
     # Assert that the schema contains the expected keys
     expected_keys = {
         "admin_group",
+        "mobile_device_grant",
         "enable_user_linking",
         "require_existing_user",
         "enable_groups",
@@ -264,6 +265,7 @@ async def test_options_flow_success(hass: HomeAssistant):
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
+            "mobile_device_grant": True,
             "enable_user_linking": new_enable_linking,
             "require_existing_user": new_require_existing_user,
             "enable_groups": new_enable_groups,
@@ -291,6 +293,7 @@ async def test_options_flow_success(hass: HomeAssistant):
         == new_require_existing_user
     )
     assert entries[0].data[FEATURES][FEATURES_INCLUDE_GROUPS_SCOPE] == new_enable_groups
+    assert entries[0].data[FEATURES]["mobile_device_grant"] is True
     assert entries[0].data[ROLES][ROLE_ADMINS] == new_admin_group
     assert entries[0].data[ROLES][ROLE_USERS] == new_user_group
 

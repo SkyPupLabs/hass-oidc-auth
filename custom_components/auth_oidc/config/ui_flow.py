@@ -34,6 +34,7 @@ from .const import (
     DOMAIN,
     FEATURES,
     FEATURES_INCLUDE_GROUPS_SCOPE,
+    FEATURES_MOBILE_DEVICE_GRANT,
     MAP_GROUPS_TO_ROLES,
     ROLES,
 )
@@ -648,6 +649,9 @@ class OIDCOptionsFlowHandler(config_entries.OptionsFlow):
         if user_input is not None:
             # Process the updated configuration
             updated_features = {
+                FEATURES_MOBILE_DEVICE_GRANT: user_input.get(
+                    FEATURES_MOBILE_DEVICE_GRANT, False
+                ),
                 "automatic_user_linking": user_input.get("enable_user_linking", False),
                 "require_existing_user": user_input.get("require_existing_user", False),
                 "include_groups_scope": user_input.get("enable_groups", False),
@@ -688,6 +692,10 @@ class OIDCOptionsFlowHandler(config_entries.OptionsFlow):
 
         # Build schema based on provider capabilities
         schema_dict: dict[Any, Any] = {
+            vol.Optional(
+                FEATURES_MOBILE_DEVICE_GRANT,
+                default=current_features.get(FEATURES_MOBILE_DEVICE_GRANT, False),
+            ): bool,
             vol.Optional(
                 "enable_user_linking",
                 default=current_features.get("automatic_user_linking", False),

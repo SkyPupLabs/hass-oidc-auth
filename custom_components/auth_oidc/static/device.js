@@ -45,6 +45,10 @@
     function showExpired() {
         stop();
         expired = true;
+        const browserLogin = document.getElementById("device-browser-login");
+        if (browserLogin) {
+            browserLogin.hidden = true;
+        }
 
         for (const id of ["device-instructions", "device-code", "device-waiting", "device-linked"]) {
             document.getElementById(id).hidden = true;

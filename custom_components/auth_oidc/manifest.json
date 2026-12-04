@@ -5,20 +5,20 @@
     "frontend"
   ],
   "codeowners": [
-    "@christiaangoossens"
+    "@CPuppyPlays"
   ],
   "config_flow": true,
   "dependencies": [
     "auth",
     "http"
   ],
-  "documentation": "https://github.com/christiaangoossens/hass-oidc-auth",
+  "documentation": "https://github.com/SkyPupLabs/hass-oidc-auth",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/christiaangoossens/hass-oidc-auth/issues",
+  "issue_tracker": "https://github.com/SkyPupLabs/hass-oidc-auth/issues",
   "requirements": [
     "aiofiles",
     "joserfc"
   ],
-  "version": "1.4.0"
+  "version": "1.4.1.dev1"
 }

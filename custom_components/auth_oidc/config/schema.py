@@ -22,6 +22,7 @@ from .const import (
     FEATURES_DISABLE_PKCE,
     FEATURES_FORCE_HTTPS,
     FEATURES_INCLUDE_GROUPS_SCOPE,
+    FEATURES_MOBILE_DEVICE_GRANT,
     FEATURES_REQUIRE_EXISTING_USER,
     GROUPS_SCOPE,
     ID_TOKEN_SIGNING_ALGORITHM,
@@ -64,6 +65,10 @@ CONFIG_SCHEMA = vol.Schema(
                 # Optional, defaults to sane/secure defaults
                 vol.Optional(FEATURES): vol.Schema(
                     {
+                        # Opt in to RFC 8628 mobile browser login; desktop keeps PKCE.
+                        vol.Optional(
+                            FEATURES_MOBILE_DEVICE_GRANT, default=False
+                        ): cv.boolean,
                         # Automatically links users to the HA user based on OIDC username claim
                         # See provider.py for explanation
                         vol.Optional(FEATURES_AUTOMATIC_USER_LINKING): vol.Coerce(bool),
