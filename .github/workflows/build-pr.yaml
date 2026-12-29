@@ -1,15 +1,22 @@
 name: Build pull request artifact
 
 on:
-  pull_request:
+  pull_request_target:
 
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, X64, skypup-linux, docker]
 
     steps:
     - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
     - name: Build
       run: scripts/build
@@ -19,3 +26,4 @@ jobs:
       with:
         path: ./hass-oidc-auth.zip
         archive: false
+        retention-days: 1

@@ -6,13 +6,18 @@ on:
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   versions:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, skypup-linux, docker]
     outputs:
       versions: ${{ steps.list.outputs.versions }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: List the stable Home Assistant versions to test
         id: list
         run: echo "versions=$(scripts/ha-versions)" >> "$GITHUB_OUTPUT"
@@ -20,18 +25,22 @@ jobs:
   test:
     needs: versions
     name: Home Assistant ${{ matrix.version }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, skypup-linux, docker]
     strategy:
       fail-fast: false
       matrix:
         version: ${{ fromJSON(needs.versions.outputs.versions) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: "Set up Python"
         uses: actions/setup-python@v7
         with:
           python-version-file: ".python-version"
       - name: Install the latest version of uv
         uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: false
       - name: Test
         run: scripts/test-ha ${{ matrix.version }}
