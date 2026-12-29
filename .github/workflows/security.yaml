@@ -5,22 +5,15 @@ on:
   push:
     branches:
     - main
-  pull_request_target:
+  pull_request:
   schedule:
   - cron: "0 8 */3 * *"
 
-permissions:
-  contents: read
-
 jobs:
   vulnerability-scan:
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, skypup-linux, docker]
+    runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-      with:
-        persist-credentials: false
-        ref: ${{ github.event.pull_request.head.sha || github.sha }}
     - name: "Set up Python"
       uses: actions/setup-python@v7
       with:
@@ -28,6 +21,6 @@ jobs:
     - name: Install the latest version of uv
       uses: astral-sh/setup-uv@v10.4.0
       with:
-        enable-cache: false
+        enable-cache: true
     - name: Scan dependencies for vulnerabilities
       run: scripts/security-check

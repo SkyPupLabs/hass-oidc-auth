@@ -5,20 +5,15 @@ on:
     tags:
     - v*.*.*
 
-permissions:
-  contents: read
-
 jobs:
   release:
-    runs-on: [self-hosted, Linux, X64, skypup-linux, docker]
+    runs-on: ubuntu-latest
 
     permissions:
       contents: write
 
     steps:
     - uses: actions/checkout@v7
-      with:
-        persist-credentials: false
 
     - name: Build
       run: scripts/build

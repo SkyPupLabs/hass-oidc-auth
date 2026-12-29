@@ -3,20 +3,13 @@ name: Tests (pytest)
 
 on:
   push:
-  pull_request_target:
-
-permissions:
-  contents: read
+  pull_request:
 
 jobs:
   build:
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, skypup-linux, docker]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: "Set up Python"
         uses: actions/setup-python@v7
         with:
@@ -24,39 +17,29 @@ jobs:
       - name: Install the latest version of uv
         uses: astral-sh/setup-uv@v10.4.0
         with:
-          enable-cache: false
+          enable-cache: true
       - name: Sync dependencies
         run: scripts/sync
       - name: Test
         run: scripts/test
 
   minimum-ha:
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, skypup-linux, docker]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: "Set up Python"
         uses: actions/setup-python@v7
         with:
           python-version-file: ".python-version"
       - name: Install the latest version of uv
         uses: astral-sh/setup-uv@v10.4.0
-        with:
-          enable-cache: false
       - name: Test on the minimum Home Assistant version from hacs.json
         run: scripts/test-ha
 
   javascript:
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, skypup-linux, docker]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:

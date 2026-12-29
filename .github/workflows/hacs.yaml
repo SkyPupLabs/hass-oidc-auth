@@ -5,22 +5,15 @@ on:
   push:
     branches:
       - main
-  pull_request_target:
+  pull_request:
   schedule:
     - cron: "0 0 * * *"
 
-permissions:
-  contents: read
-
 jobs:
   validate:
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, skypup-linux, docker]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: HACS validation
         uses: hacs/action@22.5.0
         with:
